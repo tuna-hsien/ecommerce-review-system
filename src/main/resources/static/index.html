@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 智能商品評論分析系統</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f8f9fa; color: #333; margin: 0; padding: 20px; }
+        .container { max-width: 900px; margin: auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        h1 { text-align: center; color: #2c3e50; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input[type="text"], textarea { width: 100%; padding: 10px; border: 1px solid #ced4da; border-radius: 4px; box-sizing: border-box; font-size: 14px; }
+        button { width: 100%; padding: 12px; background-color: #0d6efd; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; font-weight: bold; transition: background-color 0.3s;}
+        button:hover { background-color: #0b5ed7; }
+        button:disabled { background-color: #6c757d; cursor: not-allowed; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #dee2e6; }
+        th { background-color: #e9ecef; color: #495057; }
+        .sentiment-positive { color: #198754; font-weight: bold; }
+        .sentiment-negative { color: #dc3545; font-weight: bold; }
+        .sentiment-neutral { color: #6c757d; font-weight: bold; }
+        .loading { text-align: center; color: #6c757d; font-style: italic; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>AI 智能商品評論分析系統</h1>
+
+        <form id="reviewForm">
+            <div class="form-group">
+                <label for="productName">商品名稱：</label>
+                <input type="text" id="productName" required placeholder="例如：靜音無線滑鼠">
+            </div>
+            <div class="form-group">
+                <label for="content">使用者評論：</label>
+                <textarea id="content" rows="4" required placeholder="請輸入使用者的評論內容..."></textarea>
+            </div>
+            <button type="submit" id="submitBtn">送出並進行 AI 分析</button>
+        </form>
+
+        <hr style="margin: 30px 0; border: 0; border-top: 1px solid #eee;">
+
+        <h2>系統分析紀錄</h2>
+        <table id="reviewsTable">
+            <thead>
+                <tr>
+                    <th width="15%">商品</th>
+                    <th width="40%">評論內容</th>
+                    <th width="10%">AI 評價</th>
+                    <th width="20%">萃取關鍵字</th>
+                    <th width="15%">分析時間</th>
+                </tr>
+            </thead>
+            <tbody id="reviewsBody">
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:8080/api/reviews';
+
+        document.addEventListener('DOMContentLoaded', fetchReviews);
+
+        document.getElementById('reviewForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const submitBtn = document.getElementById('submitBtn');
+            submitBtn.innerText = 'AI 處理中，請稍候...';
+            submitBtn.disabled = true;
+
+            const productName = document.getElementById('productName').value;
+            const content = document.getElementById('content').value;
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ productName, content })
+                });
+
+                if (!response.ok) throw new Error('伺服器錯誤');
+
+                document.getElementById('reviewForm').reset();
+                await fetchReviews();
+
+            } catch (error) {
+                alert('發生錯誤：無法連接到後端，請確認伺服器狀態與 API Key！');
+            } finally {
+                submitBtn.innerText = '送出並進行 AI 分析';
+                submitBtn.disabled = false;
+            }
+        });
+
+        async function fetchReviews() {
+            const tbody = document.getElementById('reviewsBody');
+            tbody.innerHTML = '<tr><td colspan="5" class="loading">資料載入中...</td></tr>';
+
+            try {
+                const response = await fetch(API_URL);
+                const reviews = await response.json();
+
+                tbody.innerHTML = '';
+
+                if (reviews.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">目前還沒有任何評論紀錄。</td></tr>';
+                    return;
+                }
+
+                reviews.forEach(review => {
+                    const tr = document.createElement('tr');
+                    let sentimentClass = '';
+                    if (review.sentiment === '正向') sentimentClass = 'sentiment-positive';
+                    else if (review.sentiment === '負向') sentimentClass = 'sentiment-negative';
+                    else sentimentClass = 'sentiment-neutral';
+
+                    const date = new Date(review.createdAt).toLocaleString('zh-TW', {
+                        year: 'numeric', month: '2-digit', day: '2-digit',
+                        hour: '2-digit', minute: '2-digit'
+                    });
+
+                    tr.innerHTML = `
+                        <td>${review.productName}</td>
+                        <td>${review.content}</td>
+                        <td class="${sentimentClass}">${review.sentiment || '未分類'}</td>
+                        <td>${review.keywords || '無'}</td>
+                        <td>${date}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch (error) {
+                tbody.innerHTML = '<tr><td colspan="5" style="color:red; text-align:center;">無法載入資料，請確認後端 API 正常運作。</td></tr>';
+            }
+        }
+    </script>
+</body>
+</html>
