@@ -58,7 +58,8 @@
     </div>
 
     <script>
-        const API_URL = 'http://localhost:8080/api/reviews';
+        // 改成相對路徑，這樣不管部署在哪個網域都能自動適應！
+        const API_URL = '/api/reviews';
 
         document.addEventListener('DOMContentLoaded', fetchReviews);
 
